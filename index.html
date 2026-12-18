@@ -380,88 +380,198 @@
 
 
     <!-- PRINTABLE INVOICE -->
-    <section class="invoice-print" id="invoicePrint">
+    
+<!-- PRINTABLE INVOICE -->
+<section class="invoice-print" id="invoicePrint">
 
-      <div class="invoice-center">
-        <img src="logo.png" alt="Rangresha Logo" class="invoice-logo">
-
+  <!-- HEADER -->
+  <div class="inv-header">
+    <div class="inv-brand">
+      <img src="logo.png" alt="Rangresha Logo" class="invoice-logo">
+      <div>
         <h1>RANGRESHA</h1>
-        <p>Clothing • Sarees • Kurtis • Jewellery</p>
-        <p>Mobile / WhatsApp: <span id="invoicePhone">+91 9011998124</span></p>
-        <p>Instagram: @<span id="invoiceInstagram">rangresha_official</span></p>
-        <p>Facebook: <span id="invoiceFacebook">rangresha_official</span></p>
+        <p class="inv-tagline">SAREE | KURTI | JEWELLERY</p>
+        <p>Sudarshan Nagar, Chikhali, Pune - 411062</p>
+        <p>Mobile: +91 9011998124</p>
+        <p>Email: rangreshaofficial@gmail.com</p>
       </div>
-
-      <hr>
-
-      <h2>INVOICE</h2>
-
-      <div class="invoice-details">
-        <p>Invoice No: <span id="invoiceNumber">—</span></p>
-        <p>Date: <span id="invoiceDate">—</span></p>
-        <p>Customer: <span id="invoiceCustomer">—</span></p>
-        <p>Mobile: <span id="invoiceMobile">—</span></p>
-      </div>
-
-      <table>
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th>Quantity</th>
-            <th>Price</th>
-            <th>Amount</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          <tr>
-            <td id="invoiceProduct">—</td>
-            <td id="invoiceQty">—</td>
-            <td id="invoicePrice">—</td>
-            <td id="invoiceAmount">—</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="invoice-total">
-        <p>Bill total: <span id="invoiceTotal">₹0.00</span></p>
-        <p>Discount: <span id="invoiceDiscount">₹0.00</span></p>
-        <p>Net payable: <span id="invoiceNet">₹0.00</span></p>
-      </div>
-
-      <p>Payment mode: <span id="invoicePayment">—</span></p>
-
-      <hr>
-
-      <div class="invoice-center">
-        <h3>Thank you for choosing Rangresha!</h3>
-        <p>We look forward to serving you again.</p>
-      </div>
-
-    </section>
-
-
-    <footer class="site-footer">
-      <p>Rangresha • Made for your business</p>
-      <span>Prices and reports are stored in your Google Sheet.</span>
-    </footer>
-
-    <div class="contact-info">
-      <strong>RANGRESHA CLOTHING</strong><br>
-
-      Mobile / WhatsApp:
-      <a href="tel:+919011998124">+91 9011998124</a><br>
-
-      Instagram:
-      <a href="https://instagram.com/rangresha_official" target="_blank" rel="noopener">
-        @rangresha_official
-      </a><br>
-
-      Facebook:
-      <a href="https://facebook.com/rangresha_official" target="_blank" rel="noopener">
-        rangresha_official
-      </a>
     </div>
+
+    <div class="inv-title">
+      <h2>INVOICE</h2>
+      <span>ORIGINAL FOR CUSTOMER</span>
+    </div>
+  </div>
+
+  <div class="inv-accent-line"></div>
+
+  <!-- INVOICE AND CUSTOMER DETAILS -->
+  <div class="inv-info-grid">
+
+    <div class="inv-info-box">
+      <h3>INVOICE DETAILS</h3>
+      <div class="inv-info-row">
+        <span>Invoice Number</span>
+        <strong id="invoiceNumber">—</strong>
+      </div>
+      <div class="inv-info-row">
+        <span>Invoice Date</span>
+        <strong id="invoiceDate">—</strong>
+      </div>
+      <div class="inv-info-row">
+        <span>Payment Mode</span>
+        <strong id="invoicePayment">—</strong>
+      </div>
+    </div>
+
+    <div class="inv-info-box customer-box">
+      <h3>BILL TO</h3>
+      <strong class="inv-customer-name" id="invoiceCustomer">—</strong>
+      <div class="inv-info-row">
+        <span>Mobile Number</span>
+        <strong id="invoiceMobile">—</strong>
+      </div>
+      <div class="inv-info-row">
+        <span>Address</span>
+        <strong>—</strong>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- PRODUCT TABLE -->
+  <div class="inv-section-title">PRODUCT DETAILS</div>
+
+  <table class="inv-table">
+    <thead>
+      <tr>
+        <th class="inv-sr">#</th>
+        <th>PRODUCT DESCRIPTION</th>
+        <th class="inv-qty">QTY</th>
+        <th class="inv-price">UNIT PRICE</th>
+        <th class="inv-amount">AMOUNT</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      <tr>
+        <td>01</td>
+        <td id="invoiceProduct">—</td>
+        <td id="invoiceQty">—</td>
+        <td id="invoicePrice">—</td>
+        <td id="invoiceAmount">—</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- TOTALS -->
+  <div class="inv-bottom-grid">
+
+    <div class="inv-payment-box">
+      <h3>PAYMENT INFORMATION</h3>
+      <p><strong>Payment Mode:</strong>
+        <span id="invoicePayment">—</span>
+      </p>
+      <p><strong>Payment Status:</strong> Paid / Pending</p>
+
+      <div class="inv-note">
+        <strong>NOTE</strong>
+        <p>Thank you for shopping with Rangresha.</p>
+      </div>
+    </div>
+
+    <div class="inv-total-box">
+      <div class="inv-total-row">
+        <span>Subtotal</span>
+        <strong id="invoiceTotal">₹0.00</strong>
+      </div>
+
+      <div class="inv-total-row">
+        <span>Discount</span>
+        <strong id="invoiceDiscount">₹0.00</strong>
+      </div>
+
+      <div class="inv-total-row">
+        <span>Delivery Charges</span>
+        <strong>₹0.00</strong>
+      </div>
+
+      <div class="inv-grand-total">
+        <span>GRAND TOTAL</span>
+        <strong id="invoiceNet">₹0.00</strong>
+      </div>
+
+      <div class="inv-total-row">
+        <span>Amount Paid</span>
+        <strong id="invoicePaid">₹0.00</strong>
+      </div>
+
+      <div class="inv-total-row">
+        <span>Balance Due</span>
+        <strong id="invoiceBalance">₹0.00</strong>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- SIGNATURE -->
+  <div class="inv-signature">
+    <div>
+      <strong>Customer Signature</strong>
+      <span></span>
+    </div>
+
+    <div>
+      <strong>For RANGRESHA</strong>
+      <span></span>
+      <small>Authorized Signature</small>
+    </div>
+  </div>
+
+  <!-- PREMIUM FOOTER -->
+  <footer class="inv-footer">
+
+    <h3>THANK YOU FOR CHOOSING RANGRESHA</h3>
+    <p class="inv-footer-tagline">
+      Rangresha rangat vinlele dhage
+    </p>
+
+    <div class="inv-footer-line">
+
+      <a href="https://wa.me/919011998124" target="_blank">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 3.9A11.8 11.8 0 0 0 12 .5C5.6.5.5 5.6.5 12c0 2 .5 3.9 1.5 5.6L.4 23.5l6.1-1.6a11.5 11.5 0 0 0 5.5 1.4h.1c6.3 0 11.4-5.1 11.4-11.4 0-3-1.2-5.9-3.5-8zM12 21.3c-1.7 0-3.4-.5-4.9-1.3l-.4-.2-3.6 1 1-3.5-.2-.4A9.4 9.4 0 1 1 12 21.3zm5.2-7c-.3-.2-1.7-.8-2-.9-.3-.1-.5-.2-.7.2-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-1.6-.8-2.7-1.5-3.8-3.3-.3-.5.3-.5.8-1.6.1-.2 0-.4 0-.5l-.9-2.1c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.3s1 2.7 1.1 2.9c.1.2 2 3.1 4.9 4.3 1.8.8 2.5.9 3.4.8.5-.1 1.7-.7 1.9-1.3.2-.6.2-1.1.1-1.3-.1-.2-.3-.3-.6-.5z"/>
+        </svg>
+        <span>+91 9011998124</span>
+      </a>
+
+      <a href="mailto:rangreshaofficial@gmail.com">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 4h20v16H2V4zm10 8L4 6v12h16V6l-8 6zm0-2 7-4H5l7 4z"/>
+        </svg>
+        <span>rangreshaofficial@gmail.com</span>
+      </a>
+
+      <a href="https://instagram.com/rangresha_official" target="_blank">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm0 2.2A2.8 2.8 0 0 0 4.2 7v10A2.8 2.8 0 0 0 7 19.8h10a2.8 2.8 0 0 0 2.8-2.8V7A2.8 2.8 0 0 0 17 4.2H7zm5 2.3a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zm0 2.2a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6zm5.7-3.3a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6z"/>
+        </svg>
+        <span>@rangresha_official</span>
+      </a>
+
+      <a href="https://facebook.com/rangresha_official" target="_blank">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M13.5 22v-9h3l.5-3.5h-3.5V7.2c0-1 .3-1.7 1.8-1.7h1.9V2.4c-.3 0-1.5-.2-2.8-.2-2.8 0-4.7 1.7-4.7 4.9v2.4H6.5V13h3.2v9h3.8z"/>
+        </svg>
+        <span>rangreshaofficial</span>
+      </a>
+
+    </div>
+
+  </footer>
+
+</section>
+
 
   </main>
 
