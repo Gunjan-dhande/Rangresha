@@ -1,6 +1,6 @@
 /* Rangresha frontend. Set API_URL and API_TOKEN after deploying Apps Script. */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwB7BFRw435TnYeCoilaRBe7Af8EpgmiLi2EbfipRbRWSdB7HSmVagz5vXnRRuT4X_U/exec';
-const APP_API_TOKEN = 'REPLACE_WITH_A_LONG_RANDOM_SECRET';
+const APP_API_TOKEN = 'Rangresha_2026_X7p9K2mQ';
 let products=[], sales=[], customers=[], selected=null, scanner=null;
 const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3000)}
