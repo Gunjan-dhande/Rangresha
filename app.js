@@ -1,21 +1,566 @@
-/* Rangresha frontend. Set API_URL and API_TOKEN after deploying Apps Script. */
+/* Rangresha frontend. Google Apps Script + Google Sheets */
+
 const API_URL = 'https://script.google.com/macros/s/AKfycbwB7BFRw435TnYeCoilaRBe7Af8EpgmiLi2EbfipRbRWSdB7HSmVagz5vXnRRuT4X_U/exec';
 const APP_API_TOKEN = 'Rangresha_2026_X7p9K2mQ';
-let products=[], sales=[], customers=[], selected=null, scanner=null;
-const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3000)}
-function api(action,data={}){return new Promise((resolve,reject)=>{if(API_URL.startsWith('PASTE_'))return reject(new Error('Add your Apps Script Web App URL in app.js first.'));const cb='rangresha_cb_'+Date.now()+'_'+Math.floor(Math.random()*1e5);const script=document.createElement('script');const timer=setTimeout(()=>{cleanup();reject(new Error('Request timed out. Check internet and Apps Script deployment.'))},20000);function cleanup(){clearTimeout(timer);delete window[cb];script.remove()}window[cb]=(res)=>{cleanup();if(res&&res.ok)resolve(res);else reject(new Error(res?.error||'Request failed'))};script.onerror=()=>{cleanup();reject(new Error('Could not reach Google Sheets. Check API URL and deployment.'))};const params=new URLSearchParams({action,token:APP_API_TOKEN,callback:cb,payload:JSON.stringify(data)});script.src=API_URL+'?'+params.toString();document.body.appendChild(script)})}
-function setConnected(ok,msg){$('connection').textContent=msg|| (ok?'Connected to Google Sheets':'Not connected');$('connection').style.background=ok?'#e8f5ed':'#f4edf0';$('connection').style.color=ok?'#217a50':'#641b32'}
-async function refresh(){try{const r=await api('bootstrap');products=r.products||[];sales=r.sales||[];customers=r.customers||[];renderAll();setConnected(true);$('scanMessage').textContent='Ready. Scan a product barcode or enter its Product ID.'}catch(e){setConnected(false);$('scanMessage').textContent=e.message;toast(e.message)}}
-function renderAll(){ $('statProducts').textContent=products.length;$('statStock').textContent=products.reduce((a,p)=>a+Number(p.stock||0),0);$('statSales').textContent=money(sales.reduce((a,s)=>a+Number(s.netSale||0),0));$('statProfit').textContent=money(sales.reduce((a,s)=>a+Number(s.profit||0),0));renderProducts();renderSales();renderCustomers() }
-function renderProducts(){const q=$('productSearch').value.toLowerCase();const rows=products.filter(p=>[p.productId,p.name,p.barcode].join(' ').toLowerCase().includes(q));$('productsBody').innerHTML=rows.length?rows.map(p=>`<tr><td>${esc(p.productId)}</td><td>${esc(p.name)}</td><td>${esc(p.barcode)}</td><td>${money(p.purchasePrice)}</td><td>${money(p.sellPrice)}</td><td>${p.stock}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">No matching products.</td></tr>'}
-function renderSales(){const q=$('salesSearch').value.toLowerCase();const rows=sales.filter(s=>[s.invoice,s.productName,s.customerName,s.mobile].join(' ').toLowerCase().includes(q));$('salesBody').innerHTML=rows.length?rows.slice().reverse().map(s=>`<tr><td>${esc(s.date)}</td><td>${esc(s.invoice)}</td><td>${esc(s.productName)}</td><td>${esc(s.customerName||'Walk-in')}</td><td>${s.quantity}</td><td>${money(s.netSale)}</td><td>${money(s.profit)}</td></tr>`).join(''):'<tr><td colspan="7" class="empty">No sales found.</td></tr>'}
-function renderCustomers(){const q=$('customerSearch').value.toLowerCase();const rows=customers.filter(c=>[c.name,c.mobile].join(' ').toLowerCase().includes(q));$('customersBody').innerHTML=rows.length?rows.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.mobile)}</td><td>${c.orders}</td><td>${money(c.totalSpend)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No customers yet.</td></tr>'}
-function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function lookup(){const code=$('barcodeInput').value.trim();if(!code)return toast('Scan or enter a barcode first.');try{const r=await api('lookup',{code});selected=r.product;$('selectedProduct').classList.remove('hidden');$('pName').textContent=selected.name;$('pMeta').textContent=selected.productId+' • Barcode: '+selected.barcode;$('pPrice').textContent=money(selected.sellPrice);$('pStock').textContent='Available stock: '+selected.stock;$('sellingPrice').value=selected.sellPrice;$('quantity').value=1;$('discount').value=0;$('saveSaleBtn').disabled=false;calc();toast('Product found.')}catch(e){selected=null;$('selectedProduct').classList.add('hidden');$('saveSaleBtn').disabled=true;toast(e.message)}}
-function calc(){const qty=Math.max(0,Number($('quantity').value)||0),price=Math.max(0,Number($('sellingPrice').value)||0),discount=Math.max(0,Number($('discount').value)||0),total=qty*price,net=Math.max(0,total-discount);$('billTotal').textContent=money(total);$('billDiscount').textContent=money(discount);$('netPayable').textContent=money(net)}
-async function saveSale(){if(!selected)return;const data={productId:selected.productId,customerName:$('customerName').value.trim(),mobile:$('customerMobile').value.trim(),quantity:Number($('quantity').value),sellPrice:Number($('sellingPrice').value),discount:Number($('discount').value),paymentMode:$('paymentMode').value};if(!Number.isInteger(data.quantity)||data.quantity<1)return toast('Enter a valid whole-number quantity.');if(data.sellPrice<0||data.discount<0)return toast('Price and discount cannot be negative.');if(data.discount>data.sellPrice*data.quantity)return toast('Discount cannot exceed bill total.');$('saveSaleBtn').disabled=true;try{const r=await api('sale',data);toast('Sale saved. Invoice: '+r.invoice);$('barcodeInput').value='';$('customerName').value='';$('customerMobile').value='';$('selectedProduct').classList.add('hidden');selected=null;await refresh()}catch(e){toast(e.message)}finally{$('saveSaleBtn').disabled=!selected}}
-async function saveProduct(){const data={productId:$('newId').value.trim(),name:$('newName').value.trim(),purchasePrice:Number($('newCost').value),sellPrice:Number($('newSell').value),barcode:$('newBarcode').value.trim(),stock:Number($('newStock').value)};if(!data.productId||!data.name)return toast('Product ID and name are required.');if([data.purchasePrice,data.sellPrice,data.stock].some(n=>!Number.isFinite(n)||n<0))return toast('Enter valid non-negative amounts and stock.');if(!Number.isInteger(data.stock))return toast('Opening stock must be a whole number.');try{await api('addProduct',data);toast('Product added.');$('productForm').classList.add('hidden');['newId','newName','newCost','newSell','newBarcode'].forEach(id=>$(id).value='');$('newStock').value=1;await refresh()}catch(e){toast(e.message)}}
-async function toggleCamera(){if(scanner){await scanner.stop().catch(()=>{});scanner.clear();scanner=null;$('reader').classList.add('hidden');$('cameraBtn').textContent='▣ Scan with camera';return}if(!window.Html5Qrcode)return toast('Camera scanner library did not load.');$('reader').classList.remove('hidden');$('cameraBtn').textContent='Stop camera';scanner=new Html5Qrcode('reader');try{await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:240,height:120}},async text=>{ $('barcodeInput').value=text;await scanner.stop();scanner.clear();scanner=null;$('reader').classList.add('hidden');$('cameraBtn').textContent='▣ Scan with camera';lookup()},()=>{})}catch(e){scanner=null;$('reader').classList.add('hidden');$('cameraBtn').textContent='▣ Scan with camera';toast('Camera unavailable. Allow camera permission and use HTTPS.') }}
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('panel-'+b.dataset.tab).classList.add('active')}));
-$('lookupBtn').onclick=lookup;$('barcodeInput').addEventListener('keydown',e=>{if(e.key==='Enter')lookup()});$('cameraBtn').onclick=toggleCamera;$('saveSaleBtn').onclick=saveSale;$('refreshBtn').onclick=refresh;$('addProductBtn').onclick=()=>$('productForm').classList.remove('hidden');$('cancelProductBtn').onclick=()=>$('productForm').classList.add('hidden');$('saveProductBtn').onclick=saveProduct;['quantity','sellingPrice','discount'].forEach(id=>$(id).addEventListener('input',calc));$('productSearch').addEventListener('input',renderProducts);$('salesSearch').addEventListener('input',renderSales);$('customerSearch').addEventListener('input',renderCustomers);refresh();
+
+let products = [];
+let sales = [];
+let customers = [];
+let selected = null;
+let scanner = null;
+let lastInvoice = null;
+
+const $ = id => document.getElementById(id);
+
+const money = n =>
+    '₹' + Number(n || 0).toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+
+function setText(id, value) {
+    const el = $(id);
+    if (el) el.textContent = value ?? '';
+}
+
+function setValue(id, value) {
+    const el = $(id);
+    if (el) el.value = value ?? '';
+}
+
+function toast(msg) {
+    const t = $('toast');
+    if (!t) return;
+
+    t.textContent = msg;
+    t.classList.add('show');
+
+    setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function api(action, data = {}) {
+    return new Promise((resolve, reject) => {
+        if (!API_URL || API_URL.startsWith('PASTE_')) {
+            return reject(new Error('Add your Apps Script Web App URL.'));
+        }
+
+        const cb = 'rangresha_cb_' +
+            Date.now() + '_' + Math.floor(Math.random() * 1e5);
+
+        const script = document.createElement('script');
+
+        const timer = setTimeout(() => {
+            cleanup();
+            reject(new Error('Request timed out. Check internet and Apps Script deployment.'));
+        }, 20000);
+
+        function cleanup() {
+            clearTimeout(timer);
+            delete window[cb];
+            script.remove();
+        }
+
+        window[cb] = res => {
+            cleanup();
+
+            if (res && res.ok) {
+                resolve(res);
+            } else {
+                reject(new Error(res?.error || 'Request failed.'));
+            }
+        };
+
+        script.onerror = () => {
+            cleanup();
+            reject(new Error('Could not connect to Google Sheets. Check API URL and deployment.'));
+        };
+
+        const params = new URLSearchParams({
+            action,
+            token: APP_API_TOKEN,
+            callback: cb,
+            payload: JSON.stringify(data)
+        });
+
+        script.src = API_URL + '?' + params.toString();
+        document.body.appendChild(script);
+    });
+}
+
+function setConnected(ok, msg) {
+    const el = $('connection');
+    if (!el) return;
+
+    el.textContent = msg || (ok ? 'Connected to Google Sheets' : 'Not connected');
+    el.style.background = ok ? '#e8f5ed' : '#f4edf0';
+    el.style.color = ok ? '#217a50' : '#641b32';
+}
+
+async function refresh() {
+    try {
+        const r = await api('bootstrap');
+
+        products = r.products || [];
+        sales = r.sales || [];
+        customers = r.customers || [];
+
+        renderAll();
+        setConnected(true);
+
+        setText(
+            'scanMessage',
+            'Ready. Scan a product barcode or enter its Product ID.'
+        );
+
+    } catch (e) {
+        setConnected(false);
+        setText('scanMessage', e.message);
+        toast(e.message);
+    }
+}
+
+function renderAll() {
+    setText('statProducts', products.length);
+
+    setText(
+        'statStock',
+        products.reduce((a, p) => a + Number(p.stock || 0), 0)
+    );
+
+    setText(
+        'statSales',
+        money(sales.reduce((a, s) => a + Number(s.netSale || 0), 0))
+    );
+
+    // Gross profit intentionally removed from dashboard.
+    renderProducts();
+    renderSales();
+    renderCustomers();
+}
+
+function renderProducts() {
+    const search = $('productSearch');
+    const q = search ? search.value.toLowerCase() : '';
+
+    const rows = products.filter(p =>
+        [p.productId, p.name, p.barcode]
+            .join(' ')
+            .toLowerCase()
+            .includes(q)
+    );
+
+    const body = $('productsBody');
+    if (!body) return;
+
+    body.innerHTML = rows.length
+        ? rows.map(p => `
+            <tr>
+                <td>${esc(p.productId)}</td>
+                <td>${esc(p.name)}</td>
+                <td>${money(p.sellPrice)}</td>
+                <td>${Number(p.stock || 0)}</td>
+            </tr>
+        `).join('')
+        : '<tr><td colspan="4" class="empty">No matching products.</td></tr>';
+}
+
+function renderSales() {
+    const search = $('salesSearch');
+    const q = search ? search.value.toLowerCase() : '';
+
+    const rows = sales.filter(s =>
+        [s.invoice, s.productName, s.customerName, s.mobile]
+            .join(' ')
+            .toLowerCase()
+            .includes(q)
+    );
+
+    const body = $('salesBody');
+    if (!body) return;
+
+    body.innerHTML = rows.length
+        ? rows.slice().reverse().map(s => `
+            <tr>
+                <td>${esc(s.date)}</td>
+                <td>${esc(s.invoice)}</td>
+                <td>${esc(s.productName)}</td>
+                <td>${esc(s.customerName || 'Walk-in')}</td>
+                <td>${Number(s.quantity || 0)}</td>
+                <td>${money(s.netSale)}</td>
+            </tr>
+        `).join('')
+        : '<tr><td colspan="6" class="empty">No sales found.</td></tr>';
+}
+
+function renderCustomers() {
+    const search = $('customerSearch');
+    const q = search ? search.value.toLowerCase() : '';
+
+    const rows = customers.filter(c =>
+        [c.name, c.mobile].join(' ').toLowerCase().includes(q)
+    );
+
+    const body = $('customersBody');
+    if (!body) return;
+
+    body.innerHTML = rows.length
+        ? rows.map(c => `
+            <tr>
+                <td>${esc(c.name)}</td>
+                <td>${esc(c.mobile)}</td>
+                <td>${Number(c.orders || 0)}</td>
+                <td>${money(c.totalSpend)}</td>
+            </tr>
+        `).join('')
+        : '<tr><td colspan="4" class="empty">No customers yet.</td></tr>';
+}
+
+function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[c]));
+}
+
+// PRODUCT LOOKUP
+
+async function lookup() {
+    const input = $('barcodeInput');
+    const code = input ? input.value.trim() : '';
+
+    if (!code) {
+        return toast('Scan or enter a barcode first.');
+    }
+
+    try {
+        const r = await api('lookup', { code });
+
+        selected = r.product;
+
+        $('selectedProduct')?.classList.remove('hidden');
+
+        setText('pName', selected.name);
+        setText('pMeta', selected.productId + ' • Barcode: ' + selected.barcode);
+        setText('pPrice', money(selected.sellPrice));
+        setText('pStock', 'Available stock: ' + selected.stock);
+
+        setValue('sellingPrice', selected.sellPrice);
+        setValue('quantity', 1);
+        setValue('discount', 0);
+
+        if ($('saveSaleBtn')) $('saveSaleBtn').disabled = false;
+
+        calc();
+        toast('Product found.');
+
+    } catch (e) {
+        selected = null;
+
+        $('selectedProduct')?.classList.add('hidden');
+
+        if ($('saveSaleBtn')) $('saveSaleBtn').disabled = true;
+
+        toast(e.message);
+    }
+}
+
+// BILL CALCULATION
+
+function calc() {
+    const qty = Math.max(0, Number($('quantity')?.value) || 0);
+    const price = Math.max(0, Number($('sellingPrice')?.value) || 0);
+    const discount = Math.max(0, Number($('discount')?.value) || 0);
+
+    const total = qty * price;
+    const net = Math.max(0, total - discount);
+
+    setText('billTotal', money(total));
+    setText('billDiscount', money(discount));
+    setText('netPayable', money(net));
+}
+
+// INVOICE
+
+function populateInvoice(sale, invoice) {
+    lastInvoice = sale;
+
+    const invoiceData = {
+        invoiceNumber: invoice,
+        invoiceDate: new Date().toLocaleString('en-IN'),
+        invoiceCustomer: sale.customerName || 'Walk-in Customer',
+        invoiceMobile: sale.mobile || '-',
+        invoiceProduct: selected?.name || '',
+        invoiceQty: sale.quantity,
+        invoicePrice: money(sale.sellPrice),
+        invoiceAmount: money(sale.sellPrice * sale.quantity),
+        invoiceTotal: money(sale.sellPrice * sale.quantity),
+        invoiceDiscount: money(sale.discount),
+        invoiceNet: money((sale.sellPrice * sale.quantity) - sale.discount),
+        invoicePayment: sale.paymentMode
+    };
+
+    Object.entries(invoiceData).forEach(([id, value]) => {
+        setText(id, value);
+    });
+
+    // Contact details, if these IDs exist in the invoice HTML.
+    setText('invoicePhone', '+91 9011998124');
+    setText('invoiceInstagram', 'rangresha_official');
+    setText('invoiceFacebook', 'rangresha_official');
+}
+
+function printInvoice() {
+    if (!lastInvoice) {
+        return toast('Please save a sale before printing an invoice.');
+    }
+
+    window.print();
+}
+
+// SAVE SALE
+
+async function saveSale() {
+    if (!selected) return;
+
+    const data = {
+        productId: selected.productId,
+        customerName: $('customerName')?.value.trim() || '',
+        mobile: $('customerMobile')?.value.trim() || '',
+        quantity: Number($('quantity')?.value),
+        sellPrice: Number($('sellingPrice')?.value),
+        discount: Number($('discount')?.value),
+        paymentMode: $('paymentMode')?.value || ''
+    };
+
+    if (!Number.isInteger(data.quantity) || data.quantity < 1) {
+        return toast('Enter a valid whole-number quantity.');
+    }
+
+    if (data.sellPrice < 0 || data.discount < 0) {
+        return toast('Price and discount cannot be negative.');
+    }
+
+    if (data.discount > data.sellPrice * data.quantity) {
+        return toast('Discount cannot exceed bill total.');
+    }
+
+    const productForInvoice = selected;
+
+    $('saveSaleBtn').disabled = true;
+
+    try {
+        const r = await api('sale', data);
+
+        // Keep product details available for invoice creation.
+        selected = productForInvoice;
+
+        populateInvoice(data, r.invoice);
+
+        toast('Sale saved. Invoice: ' + r.invoice);
+
+        setValue('barcodeInput', '');
+        setValue('customerName', '');
+        setValue('customerMobile', '');
+
+        $('selectedProduct')?.classList.add('hidden');
+
+        selected = null;
+
+        await refresh();
+
+        // Automatically open the invoice print dialog.
+        setTimeout(() => {
+            window.print();
+        }, 300);
+
+    } catch (e) {
+        toast(e.message);
+
+    } finally {
+        if ($('saveSaleBtn')) {
+            $('saveSaleBtn').disabled = !selected;
+        }
+    }
+}
+
+// ADD PRODUCT
+
+async function saveProduct() {
+    const productId = $('newId')?.value.trim() || '';
+    const productName = $('newName')?.value.trim() || '';
+
+    // These fields may be hidden or absent in the simplified HTML.
+    // Keep hidden inputs in HTML if you want to store actual purchase cost
+    // and a separate barcode.
+    const costField = $('newCost');
+    const barcodeField = $('newBarcode');
+
+    const data = {
+        productId,
+        name: productName,
+        purchasePrice: costField ? Number(costField.value) : 0,
+        sellPrice: Number($('newSell')?.value),
+        barcode: barcodeField
+            ? barcodeField.value.trim()
+            : productId,
+        stock: Number($('newStock')?.value)
+    };
+
+    if (!data.productId || !data.name) {
+        return toast('Product ID and name are required.');
+    }
+
+    if (
+        [data.purchasePrice, data.sellPrice, data.stock]
+            .some(n => !Number.isFinite(n) || n < 0)
+    ) {
+        return toast('Enter valid non-negative amounts and stock.');
+    }
+
+    if (!Number.isInteger(data.stock)) {
+        return toast('Opening stock must be a whole number.');
+    }
+
+    try {
+        await api('addProduct', data);
+
+        toast('Product added.');
+
+        $('productForm')?.classList.add('hidden');
+
+        ['newId', 'newName', 'newCost', 'newSell', 'newBarcode']
+            .forEach(id => setValue(id, ''));
+
+        setValue('newStock', 1);
+
+        await refresh();
+
+    } catch (e) {
+        toast(e.message);
+    }
+}
+
+// CAMERA BARCODE SCANNER
+
+async function toggleCamera() {
+    if (scanner) {
+        await scanner.stop().catch(() => {});
+        scanner.clear();
+        scanner = null;
+
+        $('reader')?.classList.add('hidden');
+
+        setText('cameraBtn', '▣ Scan with camera');
+        return;
+    }
+
+    if (!window.Html5Qrcode) {
+        return toast('Camera scanner library did not load.');
+    }
+
+    $('reader')?.classList.remove('hidden');
+    setText('cameraBtn', 'Stop camera');
+
+    scanner = new Html5Qrcode('reader');
+
+    try {
+        await scanner.start(
+            { facingMode: 'environment' },
+            {
+                fps: 10,
+                qrbox: { width: 240, height: 120 }
+            },
+            async text => {
+                setValue('barcodeInput', text);
+
+                await scanner.stop();
+                scanner.clear();
+                scanner = null;
+
+                $('reader')?.classList.add('hidden');
+                setText('cameraBtn', '▣ Scan with camera');
+
+                lookup();
+            },
+            () => {}
+        );
+
+    } catch (e) {
+        scanner = null;
+
+        $('reader')?.classList.add('hidden');
+        setText('cameraBtn', '▣ Scan with camera');
+
+        toast('Camera unavailable. Allow camera permission and use HTTPS.');
+    }
+}
+
+// TAB NAVIGATION
+
+document.querySelectorAll('.tab').forEach(button => {
+    button.addEventListener('click', () => {
+        document.querySelectorAll('.tab')
+            .forEach(x => x.classList.remove('active'));
+
+        document.querySelectorAll('.panel')
+            .forEach(x => x.classList.remove('active'));
+
+        button.classList.add('active');
+
+        const panel = $('panel-' + button.dataset.tab);
+        if (panel) panel.classList.add('active');
+    });
+});
+
+// EVENT LISTENERS
+
+if ($('lookupBtn')) $('lookupBtn').onclick = lookup;
+
+if ($('barcodeInput')) {
+    $('barcodeInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') lookup();
+    });
+}
+
+if ($('cameraBtn')) $('cameraBtn').onclick = toggleCamera;
+if ($('saveSaleBtn')) $('saveSaleBtn').onclick = saveSale;
+if ($('refreshBtn')) $('refreshBtn').onclick = refresh;
+
+if ($('addProductBtn')) {
+    $('addProductBtn').onclick = () =>
+        $('productForm')?.classList.remove('hidden');
+}
+
+if ($('cancelProductBtn')) {
+    $('cancelProductBtn').onclick = () =>
+        $('productForm')?.classList.add('hidden');
+}
+
+if ($('saveProductBtn')) $('saveProductBtn').onclick = saveProduct;
+
+['quantity', 'sellingPrice', 'discount'].forEach(id => {
+    if ($(id)) $(id).addEventListener('input', calc);
+});
+
+if ($('productSearch')) {
+    $('productSearch').addEventListener('input', renderProducts);
+}
+
+if ($('salesSearch')) {
+    $('salesSearch').addEventListener('input', renderSales);
+}
+
+if ($('customerSearch')) {
+    $('customerSearch').addEventListener('input', renderCustomers);
+}
+
+if ($('printInvoiceBtn')) {
+    $('printInvoiceBtn').onclick = printInvoice;
+}
+
+// START APPLICATION
+
+refresh();
