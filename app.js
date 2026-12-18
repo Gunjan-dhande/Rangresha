@@ -1,5 +1,5 @@
 /* Rangresha frontend. Set API_URL and API_TOKEN after deploying Apps Script. */
-const API_URL = 'https://script.google.com/macros/s/AKfycbxgnuJD-d4zDJSGU8RrYl9iRjvqe5iPGaIeVn2WVFHTjZjbULf2N8H_bM3hIikMHTH9/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwYq05-JVH0Ysoj2cPPtBiNbBuRapAK4MwZeySDDJsFp8nAKIy_jaqzWT7vbRNvp4uI/exec';
 const API_TOKEN = 'RANGRESHA_DATA';
 let products=[], sales=[], customers=[], selected=null, scanner=null;
 const $=id=>document.getElementById(id), money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
