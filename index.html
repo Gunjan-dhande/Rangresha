@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#641b32"><title>Rangresha | Inventory & Sales</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+<header class="topbar"><div class="brand"><div class="brandmark">रं</div><div><b>RANGRESHA</b><small>Inventory & Sales Management</small></div></div><span id="connection" class="pill">Not connected</span></header>
+<main class="wrap">
+  <section class="intro"><div><p class="eyebrow">BUSINESS CONTROL CENTRE</p><h1>Manage your business.</h1><p>Products, barcode billing, customers and profit — all in one place.</p></div><button class="btn light" id="refreshBtn">↻ Refresh data</button></section>
+  <section class="stats" id="stats"><article><small>Products</small><strong id="statProducts">—</strong></article><article><small>Units in stock</small><strong id="statStock">—</strong></article><article><small>Total sales</small><strong id="statSales">—</strong></article><article><small>Gross profit</small><strong id="statProfit">—</strong></article></section>
+  <nav class="tabs"><button class="tab active" data-tab="sale">New Sale</button><button class="tab" data-tab="products">Products</button><button class="tab" data-tab="history">Sales History</button><button class="tab" data-tab="customers">Customers</button></nav>
+  <section id="panel-sale" class="panel active">
+    <div class="panelhead"><div><p class="eyebrow">CHECKOUT</p><h2>Record a sale</h2></div><span class="tag">Barcode billing</span></div>
+    <div class="scanrow"><input id="barcodeInput" placeholder="Scan or enter product barcode / ID" autocomplete="off"><button class="btn primary" id="lookupBtn">Find product</button><button class="btn outline" id="cameraBtn">▣ Scan with camera</button></div>
+    <div id="reader" class="reader hidden"></div><p id="scanMessage" class="hint">Connect your Google Sheet, then scan a product barcode.</p>
+    <div id="selectedProduct" class="productcard hidden"><div><small>PRODUCT</small><h3 id="pName">—</h3><p id="pMeta">—</p></div><div class="productprice"><small>Default selling price</small><b id="pPrice">₹0</b><small id="pStock">Stock: 0</small></div></div>
+    <div class="formgrid">
+      <label>Customer name<input id="customerName" placeholder="Customer name"></label>
+      <label>Mobile number<input id="customerMobile" type="tel" inputmode="numeric" placeholder="10-digit mobile number"></label>
+      <label>Quantity<input id="quantity" type="number" min="1" step="1" value="1"></label>
+      <label>Selling price per unit (₹)<input id="sellingPrice" type="number" min="0" step="0.01" placeholder="Auto-filled"></label>
+      <label>Discount on bill (₹)<input id="discount" type="number" min="0" step="0.01" value="0"></label>
+      <label>Payment mode<select id="paymentMode"><option>UPI</option><option>Cash</option><option>Card</option><option>Bank Transfer</option><option>Credit</option></select></label>
+    </div>
+    <div class="totals"><div><small>Bill total</small><strong id="billTotal">₹0.00</strong></div><div><small>Discount</small><strong id="billDiscount">₹0.00</strong></div><div><small>Net payable</small><strong class="accent" id="netPayable">₹0.00</strong></div></div>
+    <button id="saveSaleBtn" class="btn primary wide" disabled>Save sale & update stock</button>
+  </section>
+  <section id="panel-products" class="panel">
+    <div class="panelhead"><div><p class="eyebrow">CATALOGUE</p><h2>Product master</h2></div><button class="btn primary" id="addProductBtn">+ Add product</button></div>
+    <div id="productForm" class="subform hidden"><div class="formgrid"><label>Product ID *<input id="newId" placeholder="RAN001"></label><label>Product name *<input id="newName" placeholder="Cotton Saree"></label><label>Purchase price (₹) *<input id="newCost" type="number" min="0" step="0.01"></label><label>Default selling price (₹) *<input id="newSell" type="number" min="0" step="0.01"></label><label>Barcode value<input id="newBarcode" placeholder="Leave blank to use Product ID"></label><label>Opening stock *<input id="newStock" type="number" min="0" step="1" value="1"></label></div><div class="actions"><button class="btn primary" id="saveProductBtn">Save product</button><button class="btn outline" id="cancelProductBtn">Cancel</button></div></div>
+    <input class="search" id="productSearch" placeholder="Search product name, ID or barcode…"><div class="tablewrap"><table><thead><tr><th>Product ID</th><th>Product</th><th>Barcode</th><th>Cost</th><th>Sell price</th><th>Stock</th></tr></thead><tbody id="productsBody"><tr><td colspan="6" class="empty">No products loaded.</td></tr></tbody></table></div>
+  </section>
+  <section id="panel-history" class="panel"><div class="panelhead"><div><p class="eyebrow">TRANSACTIONS</p><h2>Sales history</h2></div></div><input class="search" id="salesSearch" placeholder="Search invoice, product, customer or mobile…"><div class="tablewrap"><table><thead><tr><th>Date</th><th>Invoice</th><th>Product</th><th>Customer</th><th>Qty</th><th>Net sale</th><th>Profit</th></tr></thead><tbody id="salesBody"><tr><td colspan="7" class="empty">No sales loaded.</td></tr></tbody></table></div></section>
+  <section id="panel-customers" class="panel"><div class="panelhead"><div><p class="eyebrow">CUSTOMER BOOK</p><h2>Customers</h2></div></div><input class="search" id="customerSearch" placeholder="Search customer name or mobile…"><div class="tablewrap"><table><thead><tr><th>Customer</th><th>Mobile</th><th>Total orders</th><th>Total spend</th></tr></thead><tbody id="customersBody"><tr><td colspan="4" class="empty">No customers loaded.</td></tr></tbody></table></div></section>
+  <footer>Rangresha • Made for your business <span>Prices and reports are stored in your Google Sheet.</span></footer>
+</main>
+<div id="toast" role="status" class="toast"></div>
+<script src="app.js"></script>
+</body></html>
