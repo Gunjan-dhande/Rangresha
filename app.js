@@ -19,8 +19,14 @@ const money = n =>
     });
 
 function setText(id, value) {
-    const el = $(id);
-    if (el) el.textContent = value ?? '';
+    const el = document.getElementById(id);
+
+    if (!el) {
+        console.warn('Missing HTML element:', id);
+        return;
+    }
+
+    el.textContent = value ?? '';
 }
 
 function setValue(id, value) {
@@ -29,13 +35,19 @@ function setValue(id, value) {
 }
 
 function toast(msg) {
-    const t = $('toast');
-    if (!t) return;
+    const t = document.getElementById('toast');
+
+    if (!t) {
+        console.log(msg);
+        return;
+    }
 
     t.textContent = msg;
     t.classList.add('show');
 
-    setTimeout(() => t.classList.remove('show'), 3000);
+    setTimeout(() => {
+        t.classList.remove('show');
+    }, 3000);
 }
 
 function api(action, data = {}) {
