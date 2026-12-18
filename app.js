@@ -1,7 +1,18 @@
-/* Rangresha frontend. Google Apps Script + Google Sheets */
 
-const API_URL = 'https://script.google.com/macros/s/AKfycbwB7BFRw435TnYeCoilaRBe7Af8EpgmiLi2EbfipRbRWSdB7HSmVagz5vXnRRuT4X_U/exec';
-const APP_API_TOKEN = 'Rangresha_2026_X7p9K2mQ';
+/* Rangresha frontend
+   Google Apps Script + Google Sheets
+   Google Identity Services authentication
+*/
+
+const API_URL =
+    'https://script.google.com/macros/s/AKfycbwB7BFRw435TnYeCoilaRBe7Af8EpgmiLi2EbfipRbRWSdB7HSmVagz5vXnRRuT4X_U/exec';
+
+// Replace with your Google OAuth Client ID
+const GOOGLE_CLIENT_ID =
+    '1086669464056-0rl1er3mlqfa9blbs4i761m3l8gksp09.apps.googleusercontent.com';
+
+let googleIdToken = null;
+let loggedInEmail = null;
 
 let products = [];
 let sales = [];
@@ -19,7 +30,7 @@ const money = n =>
     });
 
 function setText(id, value) {
-    const el = document.getElementById(id);
+    const el = $(id);
 
     if (!el) {
         console.warn('Missing HTML element:', id);
@@ -35,7 +46,7 @@ function setValue(id, value) {
 }
 
 function toast(msg) {
-    const t = document.getElementById('toast');
+    const t = $('toast');
 
     if (!t) {
         console.log(msg);
@@ -50,8 +61,115 @@ function toast(msg) {
     }, 3000);
 }
 
+function decodeJwtPayload(token) {
+    try {
+        const payload = token.split('.')[1];
+        const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(atob(base64));
+    } catch (e) {
+        return {};
+    }
+}
+
+// GOOGLE LOGIN
+
+function handleGoogleLogin(response) {
+    if (!response || !response.credential) {
+        toast('Google login failed. Please try again.');
+        return;
+    }
+
+    googleIdToken = response.credential;
+
+    // Used only for displaying the signed-in account.
+    // Actual token verification happens on the Apps Script backend.
+    const user = decodeJwtPayload(googleIdToken);
+
+    loggedInEmail = user.email || '';
+
+    setText('loginMessage', 'Signed in as ' + loggedInEmail);
+    setText('loggedInEmail', loggedInEmail);
+
+    const loginSection = $('loginSection');
+    const appSection = $('app');
+
+    if (loginSection) loginSection.classList.add('hidden');
+    if (appSection) appSection.classList.remove('hidden');
+
+    setConnected(false, 'Connecting to Google Sheets...');
+
+    refresh();
+}
+
+function initializeGoogleLogin() {
+    if (
+        !GOOGLE_CLIENT_ID ||
+        GOOGLE_CLIENT_ID.startsWith('YOUR_')
+    ) {
+        setText(
+            'loginMessage',
+            'Please configure your Google OAuth Client ID in app.js.'
+        );
+        return;
+    }
+
+    if (!window.google?.accounts?.id) {
+        setTimeout(initializeGoogleLogin, 500);
+        return;
+    }
+
+    google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: handleGoogleLogin,
+        auto_select: false,
+        cancel_on_tap_outside: true
+    });
+
+    const button = $('googleSignIn');
+
+    if (button) {
+        button.innerHTML = '';
+
+        google.accounts.id.renderButton(button, {
+            theme: 'outline',
+            size: 'large',
+            shape: 'rectangular',
+            text: 'signin_with',
+            width: 280
+        });
+    }
+}
+
+function logout() {
+    googleIdToken = null;
+    loggedInEmail = null;
+
+    products = [];
+    sales = [];
+    customers = [];
+    selected = null;
+    lastInvoice = null;
+
+    if (window.google?.accounts?.id) {
+        google.accounts.id.disableAutoSelect();
+    }
+
+    if ($('app')) $('app').classList.add('hidden');
+    if ($('loginSection')) $('loginSection').classList.remove('hidden');
+
+    setConnected(false, 'Not connected');
+    setText('loginMessage', 'Please sign in with your authorized Google account.');
+    toast('You have been logged out.');
+}
+
+// API CONNECTION
+
 function api(action, data = {}) {
     return new Promise((resolve, reject) => {
+        if (!googleIdToken) {
+            return reject(new Error('Please sign in with Google first.'));
+        }
+
         if (!API_URL || API_URL.startsWith('PASTE_')) {
             return reject(new Error('Add your Apps Script Web App URL.'));
         }
@@ -63,7 +181,9 @@ function api(action, data = {}) {
 
         const timer = setTimeout(() => {
             cleanup();
-            reject(new Error('Request timed out. Check internet and Apps Script deployment.'));
+            reject(new Error(
+                'Request timed out. Check internet and Apps Script deployment.'
+            ));
         }, 20000);
 
         function cleanup() {
@@ -84,12 +204,14 @@ function api(action, data = {}) {
 
         script.onerror = () => {
             cleanup();
-            reject(new Error('Could not connect to Google Sheets. Check API URL and deployment.'));
+            reject(new Error(
+                'Could not connect to Google Sheets. Check API URL and deployment.'
+            ));
         };
 
         const params = new URLSearchParams({
             action,
-            token: APP_API_TOKEN,
+            idToken: googleIdToken,
             callback: cb,
             payload: JSON.stringify(data)
         });
@@ -99,16 +221,24 @@ function api(action, data = {}) {
     });
 }
 
+// CONNECTION STATUS
+
 function setConnected(ok, msg) {
     const el = $('connection');
     if (!el) return;
 
-    el.textContent = msg || (ok ? 'Connected to Google Sheets' : 'Not connected');
+    el.textContent =
+        msg || (ok ? 'Connected to Google Sheets' : 'Not connected');
+
     el.style.background = ok ? '#e8f5ed' : '#f4edf0';
     el.style.color = ok ? '#217a50' : '#641b32';
 }
 
+// REFRESH DATA
+
 async function refresh() {
+    if (!googleIdToken) return;
+
     try {
         const r = await api('bootstrap');
 
@@ -117,7 +247,8 @@ async function refresh() {
         customers = r.customers || [];
 
         renderAll();
-        setConnected(true);
+
+        setConnected(true, 'Connected to Google Sheets');
 
         setText(
             'scanMessage',
@@ -125,11 +256,13 @@ async function refresh() {
         );
 
     } catch (e) {
-        setConnected(false);
+        setConnected(false, e.message);
         setText('scanMessage', e.message);
         toast(e.message);
     }
 }
+
+// DASHBOARD
 
 function renderAll() {
     setText('statProducts', products.length);
@@ -144,11 +277,12 @@ function renderAll() {
         money(sales.reduce((a, s) => a + Number(s.netSale || 0), 0))
     );
 
-    // Gross profit intentionally removed from dashboard.
     renderProducts();
     renderSales();
     renderCustomers();
 }
+
+// PRODUCTS
 
 function renderProducts() {
     const search = $('productSearch');
@@ -175,6 +309,8 @@ function renderProducts() {
         `).join('')
         : '<tr><td colspan="4" class="empty">No matching products.</td></tr>';
 }
+
+// SALES HISTORY
 
 function renderSales() {
     const search = $('salesSearch');
@@ -204,6 +340,8 @@ function renderSales() {
         : '<tr><td colspan="6" class="empty">No sales found.</td></tr>';
 }
 
+// CUSTOMERS
+
 function renderCustomers() {
     const search = $('customerSearch');
     const q = search ? search.value.toLowerCase() : '';
@@ -226,6 +364,8 @@ function renderCustomers() {
         `).join('')
         : '<tr><td colspan="4" class="empty">No customers yet.</td></tr>';
 }
+
+// HTML ESCAPE
 
 function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -255,7 +395,10 @@ async function lookup() {
         $('selectedProduct')?.classList.remove('hidden');
 
         setText('pName', selected.name);
-        setText('pMeta', selected.productId + ' • Barcode: ' + selected.barcode);
+        setText(
+            'pMeta',
+            selected.productId + ' • Barcode: ' + selected.barcode
+        );
         setText('pPrice', money(selected.sellPrice));
         setText('pStock', 'Available stock: ' + selected.stock);
 
@@ -297,7 +440,11 @@ function calc() {
 // INVOICE
 
 function populateInvoice(sale, invoice) {
-    lastInvoice = sale;
+    lastInvoice = {
+        ...sale,
+        productName: selected?.name || '',
+        invoice
+    };
 
     const invoiceData = {
         invoiceNumber: invoice,
@@ -310,7 +457,9 @@ function populateInvoice(sale, invoice) {
         invoiceAmount: money(sale.sellPrice * sale.quantity),
         invoiceTotal: money(sale.sellPrice * sale.quantity),
         invoiceDiscount: money(sale.discount),
-        invoiceNet: money((sale.sellPrice * sale.quantity) - sale.discount),
+        invoiceNet: money(
+            (sale.sellPrice * sale.quantity) - sale.discount
+        ),
         invoicePayment: sale.paymentMode
     };
 
@@ -318,7 +467,6 @@ function populateInvoice(sale, invoice) {
         setText(id, value);
     });
 
-    // Contact details, if these IDs exist in the invoice HTML.
     setText('invoicePhone', '+91 9011998124');
     setText('invoiceInstagram', 'rangresha_official');
     setText('invoiceFacebook', 'rangresha_official');
@@ -351,8 +499,13 @@ async function saveSale() {
         return toast('Enter a valid whole-number quantity.');
     }
 
-    if (data.sellPrice < 0 || data.discount < 0) {
-        return toast('Price and discount cannot be negative.');
+    if (
+        !Number.isFinite(data.sellPrice) ||
+        !Number.isFinite(data.discount) ||
+        data.sellPrice < 0 ||
+        data.discount < 0
+    ) {
+        return toast('Enter a valid price and discount.');
     }
 
     if (data.discount > data.sellPrice * data.quantity) {
@@ -361,12 +514,11 @@ async function saveSale() {
 
     const productForInvoice = selected;
 
-    $('saveSaleBtn').disabled = true;
+    if ($('saveSaleBtn')) $('saveSaleBtn').disabled = true;
 
     try {
         const r = await api('sale', data);
 
-        // Keep product details available for invoice creation.
         selected = productForInvoice;
 
         populateInvoice(data, r.invoice);
@@ -383,7 +535,6 @@ async function saveSale() {
 
         await refresh();
 
-        // Automatically open the invoice print dialog.
         setTimeout(() => {
             window.print();
         }, 300);
@@ -404,9 +555,6 @@ async function saveProduct() {
     const productId = $('newId')?.value.trim() || '';
     const productName = $('newName')?.value.trim() || '';
 
-    // These fields may be hidden or absent in the simplified HTML.
-    // Keep hidden inputs in HTML if you want to store actual purchase cost
-    // and a separate barcode.
     const costField = $('newCost');
     const barcodeField = $('newBarcode');
 
@@ -553,6 +701,8 @@ if ($('cancelProductBtn')) {
 
 if ($('saveProductBtn')) $('saveProductBtn').onclick = saveProduct;
 
+if ($('logoutBtn')) $('logoutBtn').onclick = logout;
+
 ['quantity', 'sellingPrice', 'discount'].forEach(id => {
     if ($(id)) $(id).addEventListener('input', calc);
 });
@@ -575,4 +725,8 @@ if ($('printInvoiceBtn')) {
 
 // START APPLICATION
 
-refresh();
+document.addEventListener('DOMContentLoaded', () => {
+    if ($('app')) $('app').classList.add('hidden');
+
+    initializeGoogleLogin();
+});
