@@ -165,6 +165,7 @@ tbody tr:hover{background:#fffafb}
 .inv-footer-line{display:flex;justify-content:center;align-items:center;flex-wrap:nowrap;gap:13px;padding-top:10px;border-top:1px solid rgba(255,255,255,.3)}
 .inv-footer-line a{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:#fff;text-decoration:none;white-space:nowrap;font-size:7.5px;font-weight:600}
 .inv-footer-line a span{font-size:12px;font-weight:800}
+.inv-social-icon{display:block!important;width:16px!important;height:16px!important;min-width:16px;flex:0 0 16px;vertical-align:middle;color:#fff;fill:#fff;overflow:visible}.inv-social-icon path{fill:#fff!important}
 
 /* Responsive */
 @media(max-width:760px){
@@ -201,20 +202,27 @@ tbody tr:hover{background:#fffafb}
  .panelhead{align-items:flex-start;flex-direction:column}
 }
 
-/* Print only the invoice. Use browser print dialog: A4, portrait, scale 100%. */
+/* Print only the invoice: remove the app shell from print layout so hidden
+   dashboard sections cannot create trailing blank pages. */
 @media print{
  @page{size:A4 portrait;margin:8mm}
- html,body{width:100%;margin:0!important;padding:0!important;background:#fff!important}
- body *{visibility:hidden!important}
- #invoicePrint,#invoicePrint *{visibility:visible!important}
- #invoicePrint{display:block!important;position:absolute!important;top:0!important;left:0!important;width:194mm!important;margin:0!important;padding:0!important;background:#fff!important;color:var(--inv-text)!important;font-family:Arial,Helvetica,sans-serif!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
- #invoicePrint .inv-header,#invoicePrint .inv-info-grid,#invoicePrint .inv-bottom-grid,#invoicePrint .inv-signature,#invoicePrint .inv-footer{break-inside:avoid;page-break-inside:avoid}
+ html,body{width:100%!important;min-height:0!important;height:auto!important;margin:0!important;padding:0!important;background:#fff!important;overflow:visible!important}
+ body>*{display:none!important}
+ body>#app{display:block!important;position:static!important;width:100%!important;margin:0!important;padding:0!important}
+ #app>.topbar{display:none!important}
+ #app>main.wrap{display:block!important;width:194mm!important;max-width:194mm!important;margin:0!important;padding:0!important}
+ #app>main.wrap>*{display:none!important}
+ #app>main.wrap>#invoicePrint{display:block!important;position:static!important;inset:auto!important;width:194mm!important;max-width:194mm!important;margin:0!important;padding:0!important;background:#fff!important;color:var(--inv-text)!important;font-family:Arial,Helvetica,sans-serif!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+ #invoicePrint,#invoicePrint *{visibility:visible!important;box-sizing:border-box!important}
+ #invoicePrint .inv-header,#invoicePrint .inv-info-grid,#invoicePrint .inv-bottom-grid,#invoicePrint .inv-signature,#invoicePrint .inv-footer{break-inside:avoid!important;page-break-inside:avoid!important}
  #invoicePrint .inv-footer,#invoicePrint .inv-grand-total,#invoicePrint .inv-table th,#invoicePrint .inv-info-box.customer-box{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
  #invoicePrint .inv-table{width:100%!important;border-collapse:collapse!important}
  #invoicePrint .inv-table th,#invoicePrint .inv-table td{padding:7px 6px!important;overflow-wrap:anywhere}
  #invoicePrint .inv-customer-name{color:#292329!important;font-size:14px!important;font-weight:800!important}
  #invoicePrint .inv-brand h1,#invoicePrint .inv-title h2,#invoicePrint .inv-section-title{color:#451124!important}
  #invoicePrint .inv-footer,#invoicePrint .inv-footer *{color:#fff!important}
- #invoicePrint .inv-footer-line{flex-wrap:nowrap!important;gap:9px!important}
- #invoicePrint .inv-footer-line a{font-size:7px!important}
+ #invoicePrint .inv-footer-line{display:flex!important;flex-wrap:nowrap!important;justify-content:center!important;align-items:center!important;gap:9px!important}
+ #invoicePrint .inv-footer-line a{display:inline-flex!important;align-items:center!important;gap:5px!important;font-size:7px!important;color:#fff!important}
+ #invoicePrint .inv-social-icon{display:inline-block!important;width:16px!important;height:16px!important;min-width:16px!important;flex:0 0 16px!important;color:#fff!important;fill:#fff!important}
+ #invoicePrint .inv-social-icon path{fill:#fff!important}
 }
