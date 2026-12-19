@@ -38,7 +38,7 @@
       <div>
         <p class="eyebrow">BUSINESS CONTROL CENTRE</p>
         <h1>Manage your business.</h1>
-        <p>Products, barcode billing and customers — all in one place.</p>
+        <p>Products, barcode billing, expenses and profit — all in one place.</p>
       </div>
       <button class="btn light" id="refreshBtn" type="button">↻ Refresh data</button>
     </section>
@@ -47,6 +47,9 @@
       <article><small>Products</small><strong id="statProducts">—</strong></article>
       <article><small>Units in stock</small><strong id="statStock">—</strong></article>
       <article><small>Total sales</small><strong id="statSales">—</strong></article>
+      <article><small>Gross profit</small><strong id="statGrossProfit">—</strong></article>
+      <article><small>Total expenses</small><strong id="statExpenses">—</strong></article>
+      <article class="net-profit-card"><small>Net profit after expenses</small><strong id="statNetProfit">—</strong></article>
     </section>
 
     <nav class="tabs" aria-label="Main navigation">
@@ -54,12 +57,13 @@
       <button class="tab" data-tab="products" type="button">Products</button>
       <button class="tab" data-tab="history" type="button">Sales History</button>
       <button class="tab" data-tab="customers" type="button">Customers</button>
+      <button class="tab" data-tab="expenses" type="button">Expenses</button>
     </nav>
 
     <section id="panel-sale" class="panel active">
       <div class="panelhead">
         <div><p class="eyebrow">CHECKOUT</p><h2>Record a sale</h2></div>
-        <span class="tag">Multi-product barcode billing</span>
+        <span class="tag">Single-product barcode billing</span>
       </div>
 
       <div class="scanrow">
@@ -102,8 +106,8 @@
         <div><small>Item discount</small><strong id="billDiscount">₹0.00</strong></div>
         <div><small>Item net</small><strong class="accent" id="netPayable">₹0.00</strong></div>
       </div>
-      <p class="hint">Find a product, enter its quantity/price/discount and select <b>Add to Cart</b>. Repeat for every different saree or product. Customer and payment details apply to the complete invoice.</p>
-      <button id="saveSaleBtn" class="btn primary wide" type="button" disabled>Add to Cart</button>
+      <p class="hint">Find or scan one product, enter its quantity, selling price and discount, then complete the sale. Each checkout creates one invoice for this product.</p>
+      <button id="saveSaleBtn" class="btn primary wide" type="button" disabled>Complete Sale &amp; Generate Invoice</button>
       <button id="printInvoiceBtn" class="btn outline wide" type="button">🖨 Print Last Invoice</button>
     </section>
 
@@ -162,7 +166,47 @@
       </div>
     </section>
 
-    <!-- Printable invoice: one table row is generated for every cart item. -->
+    <section id="panel-expenses" class="panel">
+      <div class="panelhead">
+        <div><p class="eyebrow">BUSINESS COSTS</p><h2>Add an expense</h2></div>
+        <span class="tag">Expenses reduce net profit</span>
+      </div>
+      <div class="subform expense-form">
+        <div class="formgrid">
+          <label>Expense category
+            <select id="expenseCategory">
+              <option value="">Select expense category</option>
+              <option>Travling charges</option>
+              <option>Food</option>
+              <option>Employee payment</option>
+              <option>Stall charges</option>
+              <option>Other</option>
+            </select>
+          </label>
+          <label>Expense price (₹)
+            <input id="expenseAmount" type="number" min="0.01" step="0.01" placeholder="Enter expense amount">
+          </label>
+          <label class="expense-details-field">Details about expense
+            <textarea id="expenseDetails" rows="3" maxlength="1000" placeholder="Add details about this expense (optional)"></textarea>
+          </label>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="saveExpenseBtn" type="button">Save expense</button>
+          <button class="btn outline" id="clearExpenseBtn" type="button">Clear</button>
+        </div>
+      </div>
+      <div class="panelhead expense-history-head">
+        <div><p class="eyebrow">RECORDS</p><h2>Expense history</h2></div>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Date</th><th>Category</th><th>Details</th><th>Expense price</th></tr></thead>
+          <tbody id="expensesBody"><tr><td colspan="4" class="empty">No expenses recorded yet.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Printable invoice: one product is shown per invoice. -->
     <section class="invoice-print" id="invoicePrint">
       <div class="inv-header">
         <div class="inv-brand">
@@ -196,7 +240,7 @@
       <div class="inv-section-title">PRODUCT DETAILS</div>
       <table class="inv-table">
         <thead><tr><th class="inv-sr">#</th><th>PRODUCT DESCRIPTION</th><th class="inv-qty">QTY</th><th class="inv-price">UNIT PRICE</th><th class="inv-amount">AMOUNT</th></tr></thead>
-        <tbody id="invoiceItemsBody"><tr><td colspan="5">Products will appear here after checkout.</td></tr></tbody>
+        <tbody id="invoiceItemsBody"><tr><td colspan="5">The purchased product will appear here after checkout.</td></tr></tbody>
       </table>
 
       <div class="inv-bottom-grid">
