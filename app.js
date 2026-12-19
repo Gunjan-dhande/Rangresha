@@ -1,7 +1,7 @@
 /* Rangresha frontend
    Google Apps Script + Google Sheets
    Google Identity Services authentication
-   Updated: colour/design product fields + multi-product cart.
+   Updated: single-product billing, expenses and profit dashboard with colour/design support.
 */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbwB7BFRw435TnYeCoilaRBe7Af8EpgmiLi2EbfipRbRWSdB7HSmVagz5vXnRRuT4X_U/exec';
@@ -12,10 +12,10 @@ let loggedInEmail = null;
 let products = [];
 let sales = [];
 let customers = [];
+let expenses = [];
 let selected = null;
 let scanner = null;
 let lastInvoice = null;
-let cart = [];
 
 const $ = id => document.getElementById(id);
 const money = n => '₹' + Number(n || 0).toLocaleString('en-IN', {
@@ -85,8 +85,8 @@ function initializeGoogleLogin() {
 
 function logout() {
     googleIdToken = null; loggedInEmail = null;
-    products = []; sales = []; customers = []; selected = null;
-    cart = []; lastInvoice = null;
+    products = []; sales = []; customers = []; expenses = []; selected = null;
+    lastInvoice = null;
     if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
     $('app')?.classList.add('hidden');
     $('loginSection')?.classList.remove('hidden');
@@ -139,7 +139,7 @@ async function refresh() {
     if (!googleIdToken) return;
     try {
         const r = await api('bootstrap');
-        products = r.products || []; sales = r.sales || []; customers = r.customers || [];
+        products = r.products || []; sales = r.sales || []; customers = r.customers || []; expenses = r.expenses || [];
         renderAll();
         setConnected(true, 'Connected to Google Sheets');
         setText('scanMessage', 'Ready. Scan a barcode or enter Product ID.');
@@ -156,7 +156,12 @@ function renderAll() {
     setText('statProducts', products.length);
     setText('statStock', products.reduce((a, p) => a + Number(p.stock || 0), 0));
     setText('statSales', money(sales.reduce((a, s) => a + Number(s.netSale || 0), 0)));
-    renderProducts(); renderSales(); renderCustomers();
+    const grossProfit = sales.reduce((a, s) => a + Number(s.profit || 0), 0);
+    const totalExpenses = expenses.reduce((a, e) => a + Number(e.amount || 0), 0);
+    setText('statGrossProfit', money(grossProfit));
+    setText('statExpenses', money(totalExpenses));
+    setText('statNetProfit', money(grossProfit - totalExpenses));
+    renderProducts(); renderSales(); renderCustomers(); renderExpenses();
 }
 
 function renderProducts() {
@@ -207,6 +212,41 @@ function renderCustomers() {
         '<tr><td colspan="4" class="empty">No customers yet.</td></tr>';
 }
 
+function renderExpenses() {
+    const body = $('expensesBody');
+    if (!body) return;
+    body.innerHTML = expenses.length ? expenses.slice().reverse().map(e => `
+        <tr>
+            <td>${esc(e.date)}</td>
+            <td>${esc(e.category)}</td>
+            <td class="expense-detail-cell">${esc(e.details || '-')}</td>
+            <td>${money(e.amount)}</td>
+        </tr>`).join('') :
+        '<tr><td colspan="4" class="empty">No expenses recorded yet.</td></tr>';
+}
+
+async function saveExpense() {
+    const category = $('expenseCategory')?.value || '';
+    const amount = Number($('expenseAmount')?.value);
+    const details = $('expenseDetails')?.value.trim() || '';
+    if (!category) return toast('Please select an expense category.');
+    if (!Number.isFinite(amount) || amount <= 0) return toast('Enter an expense price greater than zero.');
+    const button = $('saveExpenseBtn');
+    if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+    try {
+        await api('addExpense', { category, amount, details });
+        setValue('expenseCategory', '');
+        setValue('expenseAmount', '');
+        setValue('expenseDetails', '');
+        await refresh();
+        toast('Expense saved. Net profit has been recalculated.');
+    } catch (e) {
+        toast(e.message);
+    } finally {
+        if (button) { button.disabled = false; button.textContent = 'Save expense'; }
+    }
+}
+
 // ADD PRODUCT FORM: inject Colour and Design fields without requiring new HTML IDs.
 
 function ensureProductExtraFields() {
@@ -229,85 +269,7 @@ function ensureProductExtraFields() {
     else form.appendChild(wrap);
 }
 
-// SALE CART UI
-
-function ensureCartUI() {
-    if ($('rrCartPanel')) return;
-    const selectedBox = $('selectedProduct');
-    if (!selectedBox) return;
-
-    const panel = document.createElement('section');
-    panel.id = 'rrCartPanel';
-    panel.style.cssText = 'margin-top:16px;padding:14px;border:1px solid #eadde2;border-radius:12px;background:#fff';
-    panel.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <h3 style="margin:0;color:#451124">Sale Cart</h3>
-        <span id="rrCartCount" style="font-weight:700;color:#451124">0 items</span>
-      </div>
-      <div style="overflow-x:auto;margin-top:10px">
-        <table style="width:100%;border-collapse:collapse;min-width:520px">
-          <thead><tr style="background:#451124;color:#fff">
-            <th style="padding:8px;text-align:left">Product</th>
-            <th style="padding:8px">Colour / Design</th>
-            <th style="padding:8px">Qty</th>
-            <th style="padding:8px">Rate</th>
-            <th style="padding:8px">Discount</th>
-            <th style="padding:8px">Net</th>
-            <th style="padding:8px">Remove</th>
-          </tr></thead>
-          <tbody id="rrCartBody"><tr><td colspan="7" style="padding:12px;text-align:center">No products added yet.</td></tr></tbody>
-        </table>
-      </div>
-      <div style="display:flex;justify-content:flex-end;gap:20px;flex-wrap:wrap;margin-top:12px">
-        <strong id="rrCartGross">Subtotal: ₹0.00</strong>
-        <strong id="rrCartDiscount">Discount: ₹0.00</strong>
-        <strong id="rrCartNet" style="color:#451124;font-size:18px">Payable: ₹0.00</strong>
-      </div>
-      <button type="button" id="rrCheckoutBtn" style="margin-top:12px;background:#451124;color:white;border:0;border-radius:7px;padding:11px 18px;font-weight:700" disabled>Complete Sale & Generate Invoice</button>`;
-    selectedBox.insertAdjacentElement('afterend', panel);
-    $('rrCheckoutBtn').addEventListener('click', checkoutCart);
-
-    // Existing Save Sale button now adds the currently selected product to cart.
-    const oldSave = $('saveSaleBtn');
-    if (oldSave) {
-        oldSave.textContent = 'Add to Cart';
-        oldSave.disabled = true;
-        oldSave.onclick = addSelectedToCart;
-    }
-    renderCart();
-}
-
-function renderCart() {
-    if (!$('rrCartBody')) return;
-    const body = $('rrCartBody');
-    body.innerHTML = cart.length ? cart.map((item, index) => `
-      <tr style="border-bottom:1px solid #eee">
-        <td style="padding:8px"><b>${esc(item.name)}</b><br><small>${esc(item.productId)}</small></td>
-        <td style="padding:8px;text-align:center">${esc(item.colour || '-')} / ${esc(item.design || '-')}</td>
-        <td style="padding:8px;text-align:center">${item.quantity}</td>
-        <td style="padding:8px;text-align:right">${money(item.sellPrice)}</td>
-        <td style="padding:8px;text-align:right">${money(item.discount)}</td>
-        <td style="padding:8px;text-align:right">${money(item.quantity * item.sellPrice - item.discount)}</td>
-        <td style="padding:8px;text-align:center"><button type="button" data-remove-cart="${index}" style="color:#a01836">Remove</button></td>
-      </tr>`).join('') :
-      '<tr><td colspan="7" style="padding:12px;text-align:center;color:#777">No products added yet.</td></tr>';
-
-    body.querySelectorAll('[data-remove-cart]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            cart.splice(Number(btn.dataset.removeCart), 1);
-            renderCart();
-        });
-    });
-
-    const gross = cart.reduce((a, x) => a + x.quantity * x.sellPrice, 0);
-    const discount = cart.reduce((a, x) => a + x.discount, 0);
-    const net = gross - discount;
-    setText('rrCartCount', cart.length + (cart.length === 1 ? ' item' : ' items'));
-    setText('rrCartGross', 'Subtotal: ' + money(gross));
-    setText('rrCartDiscount', 'Discount: ' + money(discount));
-    setText('rrCartNet', 'Payable: ' + money(net));
-    if ($('rrCheckoutBtn')) $('rrCheckoutBtn').disabled = cart.length === 0;
-}
+// SINGLE-PRODUCT CHECKOUT
 
 async function lookup() {
     const code = $('barcodeInput')?.value.trim() || '';
@@ -315,7 +277,6 @@ async function lookup() {
     try {
         const r = await api('lookup', { code });
         selected = r.product;
-        ensureCartUI();
         $('selectedProduct')?.classList.remove('hidden');
         setText('pName', selected.name);
         setText('pMeta', selected.productId + ' • ' +
@@ -328,7 +289,7 @@ async function lookup() {
         setValue('discount', 0);
         if ($('saveSaleBtn')) $('saveSaleBtn').disabled = false;
         calc();
-        toast('Product found. Add it to the cart.');
+        toast('Product found. Enter quantity and complete the sale.');
     } catch (e) {
         selected = null;
         $('selectedProduct')?.classList.add('hidden');
@@ -346,74 +307,78 @@ function calc() {
     setText('netPayable', money(Math.max(0, qty * price - discount)));
 }
 
-function addSelectedToCart() {
-    if (!selected) return toast('Select a product first.');
+async function checkoutSingleSale() {
+    if (!selected) return toast('Scan or select a product first.');
+
     const quantity = Number($('quantity')?.value);
     const sellPrice = Number($('sellingPrice')?.value);
     const discount = Number($('discount')?.value || 0);
-    if (!Number.isInteger(quantity) || quantity < 1) return toast('Enter a valid whole-number quantity.');
-    if (![sellPrice, discount].every(Number.isFinite) || sellPrice < 0 || discount < 0) {
-        return toast('Enter a valid price and discount.');
-    }
-    if (quantity > Number(selected.stock)) return toast('Insufficient stock. Available: ' + selected.stock);
-    if (discount > quantity * sellPrice) return toast('Discount cannot exceed this product line total.');
-
-    // Same product can be merged only if price and colour/design identity match.
-    const existing = cart.find(x => x.productId === selected.productId && x.sellPrice === sellPrice);
-    if (existing) {
-        if (existing.quantity + quantity > Number(selected.stock)) {
-            return toast('Cart quantity exceeds available stock for this product.');
-        }
-        existing.quantity += quantity;
-        existing.discount += discount;
-    } else {
-        cart.push({
-            productId: selected.productId, name: selected.name,
-            colour: selected.colour || '', design: selected.design || '',
-            stock: Number(selected.stock), quantity, sellPrice, discount
-        });
-    }
-    renderCart();
-    toast(selected.name + ' added to cart.');
-    setValue('barcodeInput', '');
-    selected = null;
-    $('selectedProduct')?.classList.add('hidden');
-    if ($('saveSaleBtn')) $('saveSaleBtn').disabled = true;
-}
-
-async function checkoutCart() {
-    if (!cart.length) return toast('Add products to the cart first.');
     const customerName = $('customerName')?.value.trim() || '';
     const mobile = $('customerMobile')?.value.trim() || '';
     const paymentMode = $('paymentMode')?.value || 'UPI';
-    const saleItems = cart.map(x => ({
-        productId: x.productId, quantity: x.quantity,
-        sellPrice: x.sellPrice, discount: x.discount
-    }));
 
-    $('rrCheckoutBtn').disabled = true;
+    if (!Number.isInteger(quantity) || quantity < 1) {
+        return toast('Enter a valid whole-number quantity.');
+    }
+    if (![sellPrice, discount].every(Number.isFinite) || sellPrice < 0 || discount < 0) {
+        return toast('Enter a valid price and discount.');
+    }
+    if (quantity > Number(selected.stock)) {
+        return toast('Insufficient stock. Available: ' + selected.stock);
+    }
+    if (discount > quantity * sellPrice) {
+        return toast('Discount cannot exceed this product total.');
+    }
+
+    const button = $('saveSaleBtn');
+    if (button) { button.disabled = true; button.textContent = 'Processing…'; }
+
     try {
-        const r = await api('sale', { items: saleItems, customerName, mobile, paymentMode });
-        const invoiceItems = cart.map(x => ({ ...x }));
+        const r = await api('sale', {
+            productId: selected.productId,
+            quantity,
+            sellPrice,
+            discount,
+            customerName,
+            mobile,
+            paymentMode
+        });
+
         populateInvoice({
             customerName, mobile, paymentMode,
-            items: invoiceItems,
+            product: {
+                productId: selected.productId,
+                name: selected.name,
+                colour: selected.colour || '',
+                design: selected.design || '',
+                quantity,
+                sellPrice,
+                discount
+            },
             grossTotal: r.grossTotal,
             discountTotal: r.discountTotal,
             netSale: r.netSale
         }, r.invoice);
+
         toast('Sale saved. Invoice: ' + r.invoice);
-        cart = [];
-        renderCart();
+        selected = null;
+        $('selectedProduct')?.classList.add('hidden');
         setValue('barcodeInput', '');
+        setValue('quantity', 1);
+        setValue('sellingPrice', '');
+        setValue('discount', 0);
         setValue('customerName', '');
         setValue('customerMobile', '');
+        calc();
         await refresh();
         setTimeout(() => window.print(), 300);
     } catch (e) {
         toast(e.message);
     } finally {
-        if ($('rrCheckoutBtn')) $('rrCheckoutBtn').disabled = cart.length === 0;
+        if (button) {
+            button.disabled = !selected;
+            button.textContent = 'Complete Sale & Generate Invoice';
+        }
     }
 }
 
@@ -422,34 +387,30 @@ async function checkoutCart() {
 
 function populateInvoice(sale, invoice) {
     lastInvoice = { ...sale, invoice };
-    const items = sale.items || [];
-    const totalQty = items.reduce((a, x) => a + Number(x.quantity || 0), 0);
+    const item = sale.product || {};
+    const quantity = Number(item.quantity || 0);
+    const price = Number(item.sellPrice || 0);
+    const lineTotal = quantity * price;
+    const description = [
+        item.name || 'Product',
+        item.colour ? 'Colour: ' + item.colour : '',
+        item.design ? 'Design: ' + item.design : '',
+        item.productId ? 'ID: ' + item.productId : ''
+    ].filter(Boolean).join(' • ');
 
     const body = $('invoiceItemsBody');
     if (body) {
-        body.innerHTML = items.map((item, index) => {
-            const lineTotal = Number(item.quantity || 0) * Number(item.sellPrice || 0);
-            const lineDiscount = Number(item.discount || 0);
-            const description = [
-                item.name || 'Product',
-                item.colour ? 'Colour: ' + item.colour : '',
-                item.design ? 'Design: ' + item.design : '',
-                item.productId ? 'ID: ' + item.productId : ''
-            ].filter(Boolean).join(' • ');
-            return `<tr>
-                <td>${String(index + 1).padStart(2, '0')}</td>
-                <td>${esc(description)}</td>
-                <td>${Number(item.quantity || 0)}</td>
-                <td>${money(item.sellPrice)}</td>
-                <td>${money(lineTotal)}</td>
-            </tr>`;
-        }).join('') || '<tr><td colspan="5">No products</td></tr>';
+        body.innerHTML = `<tr>
+            <td>01</td>
+            <td>${esc(description)}</td>
+            <td>${quantity}</td>
+            <td>${money(price)}</td>
+            <td>${money(lineTotal)}</td>
+        </tr>`;
     }
 
-    const gross = Number(sale.grossTotal ?? items.reduce((a, x) =>
-        a + Number(x.quantity || 0) * Number(x.sellPrice || 0), 0));
-    const discount = Number(sale.discountTotal ?? items.reduce((a, x) =>
-        a + Number(x.discount || 0), 0));
+    const gross = Number(sale.grossTotal ?? lineTotal);
+    const discount = Number(sale.discountTotal ?? item.discount ?? 0);
     const net = Number(sale.netSale ?? Math.max(0, gross - discount));
     const paid = String(sale.paymentMode || '').toLowerCase() === 'credit' ? 0 : net;
     const data = {
@@ -458,6 +419,7 @@ function populateInvoice(sale, invoice) {
         invoiceCustomer: sale.customerName || 'Walk-in Customer',
         invoiceMobile: sale.mobile || '-',
         invoicePayment: sale.paymentMode || '-',
+        invoicePaymentCopy: sale.paymentMode || '-',
         invoiceTotal: money(gross),
         invoiceDiscount: money(discount),
         invoiceNet: money(net),
@@ -550,8 +512,8 @@ if ($('barcodeInput')) $('barcodeInput').addEventListener('keydown', e => {
 });
 if ($('cameraBtn')) $('cameraBtn').onclick = toggleCamera;
 if ($('saveSaleBtn')) {
-    $('saveSaleBtn').textContent = 'Add to Cart';
-    $('saveSaleBtn').onclick = addSelectedToCart;
+    $('saveSaleBtn').textContent = 'Complete Sale & Generate Invoice';
+    $('saveSaleBtn').onclick = checkoutSingleSale;
 }
 if ($('refreshBtn')) $('refreshBtn').onclick = refresh;
 if ($('addProductBtn')) $('addProductBtn').onclick = () => {
@@ -567,16 +529,13 @@ if ($('logoutBtn')) $('logoutBtn').onclick = logout;
 if ($('productSearch')) $('productSearch').addEventListener('input', renderProducts);
 if ($('salesSearch')) $('salesSearch').addEventListener('input', renderSales);
 if ($('customerSearch')) $('customerSearch').addEventListener('input', renderCustomers);
+if ($('saveExpenseBtn')) $('saveExpenseBtn').onclick = saveExpense;
+if ($('clearExpenseBtn')) $('clearExpenseBtn').onclick = () => {
+    setValue('expenseCategory', ''); setValue('expenseAmount', ''); setValue('expenseDetails', '');
+};
 if ($('printInvoiceBtn')) $('printInvoiceBtn').onclick = printInvoice;
 
 document.addEventListener('DOMContentLoaded', () => {
     $('app')?.classList.add('hidden');
-    ensureCartUI();
     initializeGoogleLogin();
 });
-
-// Ensure injected cart UI is created after login if markup is rendered late.
-const rrCartObserver = new MutationObserver(() => {
-    if ($('selectedProduct') && !$('rrCartPanel')) ensureCartUI();
-});
-rrCartObserver.observe(document.documentElement, { childList: true, subtree: true });
