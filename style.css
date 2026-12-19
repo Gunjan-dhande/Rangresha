@@ -1,4 +1,4 @@
-/* RANGRESHA | Inventory, multi-product billing and premium A4 invoice */
+/* RANGRESHA | Inventory, single-product billing, expenses and premium A4 invoice */
 :root {
   --maroon:#641b32; --maroon-dark:#451124; --maroon-light:#f8eef1;
   --gold:#c59a55; --text:#292329; --muted:#817780; --border:#eadde1;
@@ -49,10 +49,12 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .logout-btn{min-height:34px;padding:7px 12px;border-color:var(--border);background:#fff;color:var(--maroon);font-size:12px}
 
 /* Dashboard and navigation */
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:24px}
 .stats article{padding:21px;border:1px solid var(--border);border-radius:12px;background:#fff;box-shadow:var(--shadow)}
 .stats small{display:block;margin-bottom:9px;color:var(--muted)}
 .stats strong{color:var(--maroon);font-size:25px}
+.stats .net-profit-card{border-color:#d9e9df;background:#f5fbf7}
+.stats .net-profit-card strong{color:#217a50}
 .tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:18px;padding-bottom:4px}
 .tab{flex:0 0 auto;padding:12px 18px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--muted);font-weight:700}
 .tab.active{border-color:var(--maroon);background:var(--maroon);color:#fff}
@@ -65,9 +67,13 @@ button:disabled{cursor:not-allowed;opacity:.55}
 /* Forms */
 .formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px;margin:22px 0}
 .formgrid label{display:flex;flex-direction:column;gap:8px;color:#51454d;font-size:12px;font-weight:700}
-input,select{width:100%;min-height:43px;padding:11px 12px;border:1px solid var(--border);border-radius:8px;outline:none;background:#fff;color:var(--text)}
-input:focus,select:focus{border-color:var(--maroon);box-shadow:0 0 0 3px rgba(100,27,50,.08)}
-input::placeholder{color:#aaa0a6}
+input,select,textarea{width:100%;min-height:43px;padding:11px 12px;border:1px solid var(--border);border-radius:8px;outline:none;background:#fff;color:var(--text)}
+input:focus,select:focus,textarea:focus{border-color:var(--maroon);box-shadow:0 0 0 3px rgba(100,27,50,.08)}
+input::placeholder,textarea::placeholder{color:#aaa0a6}
+textarea{padding:11px 12px;border:1px solid var(--border);border-radius:8px;outline:none;background:#fff;color:var(--text);font:inherit;resize:vertical}
+.expense-details-field{grid-column:1/-1}
+.expense-history-head{margin-top:28px}
+.expense-detail-cell{white-space:normal;min-width:220px;max-width:420px}
 .scanrow{display:grid;grid-template-columns:minmax(180px,1fr) auto auto;gap:10px}
 .hint{margin:12px 0;color:var(--muted);font-size:12px;line-height:1.6}
 .reader{width:100%;max-width:430px;margin:18px auto;overflow:hidden;border:1px solid var(--border);border-radius:10px}
@@ -97,15 +103,6 @@ td{color:#51454d;font-size:13px}
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover{background:#fffafb}
 .empty{padding:24px;color:var(--muted);text-align:center}
-
-/* Dynamically-created cart */
-#rrCartPanel{margin-top:16px;padding:16px;border:1px solid var(--border);border-radius:12px;background:#fff}
-#rrCartPanel h3{color:var(--maroon)}
-#rrCartPanel table{min-width:650px}
-#rrCartPanel th{background:var(--maroon-dark);color:#fff}
-#rrCartPanel td{white-space:normal}
-#rrCartPanel button[data-remove-cart]{padding:6px 9px;border:1px solid #eadde1;border-radius:6px;background:#fff;color:#a01836;font-weight:700}
-#rrCheckoutBtn{min-height:42px;cursor:pointer}
 
 /* Toast */
 .toast{position:fixed;z-index:1000;right:20px;bottom:20px;max-width:min(380px,calc(100% - 40px));padding:13px 18px;border-radius:9px;background:var(--maroon-dark);color:#fff;box-shadow:var(--shadow);opacity:0;pointer-events:none;transform:translateY(12px);transition:.25s ease}
@@ -177,7 +174,7 @@ tbody tr:hover{background:#fffafb}
  .logout-btn{padding:7px 9px}
  .wrap{width:min(100% - 22px,1180px);margin:16px auto}
  .intro{align-items:flex-start;flex-direction:column;padding:22px}
- .stats{gap:9px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
  .stats article{padding:14px 10px}
  .stats strong{font-size:19px}
  .stats small{font-size:11px}
@@ -194,7 +191,7 @@ tbody tr:hover{background:#fffafb}
 }
 @media(max-width:420px){
  .login-card{padding:30px 18px}
- .stats{grid-template-columns:1fr}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
  .scanrow{grid-template-columns:1fr}
  .scanrow input{grid-column:auto}
  .totals{grid-template-columns:1fr}
