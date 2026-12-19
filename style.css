@@ -165,7 +165,7 @@ tbody tr:hover{background:#fffafb}
 .inv-footer-line{display:flex;justify-content:center;align-items:center;flex-wrap:nowrap;gap:13px;padding-top:10px;border-top:1px solid rgba(255,255,255,.3)}
 .inv-footer-line a{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:#fff;text-decoration:none;white-space:nowrap;font-size:7.5px;font-weight:600}
 .inv-footer-line a span{font-size:12px;font-weight:800}
-.inv-social-icon{display:block!important;width:16px!important;height:16px!important;min-width:16px;flex:0 0 16px;vertical-align:middle;color:#fff;fill:#fff;overflow:visible}.inv-social-icon path{fill:#fff!important}
+.inv-social-icon{display:inline-block!important;width:17px!important;height:17px!important;min-width:17px!important;max-width:17px!important;flex:0 0 17px!important;object-fit:contain!important;vertical-align:middle!important;border:0!important;opacity:1!important}
 
 /* Responsive */
 @media(max-width:760px){
@@ -223,6 +223,5 @@ tbody tr:hover{background:#fffafb}
  #invoicePrint .inv-footer,#invoicePrint .inv-footer *{color:#fff!important}
  #invoicePrint .inv-footer-line{display:flex!important;flex-wrap:nowrap!important;justify-content:center!important;align-items:center!important;gap:9px!important}
  #invoicePrint .inv-footer-line a{display:inline-flex!important;align-items:center!important;gap:5px!important;font-size:7px!important;color:#fff!important}
- #invoicePrint .inv-social-icon{display:inline-block!important;width:16px!important;height:16px!important;min-width:16px!important;flex:0 0 16px!important;color:#fff!important;fill:#fff!important}
- #invoicePrint .inv-social-icon path{fill:#fff!important}
+ #invoicePrint .inv-social-icon{display:inline-block!important;width:17px!important;height:17px!important;min-width:17px!important;max-width:17px!important;flex:0 0 17px!important;object-fit:contain!important;opacity:1!important;visibility:visible!important}
 }
